@@ -1,6 +1,11 @@
+// backend/controllers/studentRequestController.js
 const StudentRequest = require('../models/StudentRequest');
 const User = require('../models/User');
 const bcrypt = require('bcrypt');
+const { 
+  generateVerificationToken, 
+  sendVerificationEmail 
+} = require('../utils/emailService');
 
 // Public: Yeni kayıt talebi oluştur
 exports.createStudentRequest = async (req, res) => {
@@ -21,6 +26,10 @@ exports.createStudentRequest = async (req, res) => {
 
     // Şifre hashle
     const hashedPassword = await bcrypt.hash(password, 10);
+    
+    // Email doğrulama token'ı oluştur
+    const verificationToken = generateVerificationToken();
+    const verificationTokenExpires = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 saat
 
     const request = new StudentRequest({
       name,
@@ -28,10 +37,47 @@ exports.createStudentRequest = async (req, res) => {
       phone,
       note,
       password: hashedPassword,
+      verificationToken,
+      verificationTokenExpires,
+      emailVerified: false
     });
 
     await request.save();
-    res.status(201).json({ msg: 'Kayıt talebi gönderildi.' });
+
+    // Email doğrulama gönder
+    await sendVerificationEmail(email, name, verificationToken, 'student-request');
+
+    res.status(201).json({ 
+      msg: 'Kayıt talebi gönderildi. Lütfen email adresinizi doğrulayın.' 
+    });
+  } catch (err) {
+    console.error('❌ Öğrenci kayıt talebi hatası:', err);
+    res.status(500).json({ msg: 'Sunucu hatası', error: err.message });
+  }
+};
+
+// YENİ: Email doğrulama (StudentRequest için)
+exports.verifyStudentEmail = async (req, res) => {
+  const { token } = req.params;
+
+  try {
+    const request = await StudentRequest.findOne({ 
+      verificationToken: token,
+      verificationTokenExpires: { $gt: Date.now() }
+    });
+
+    if (!request) {
+      return res.status(400).json({ msg: 'Geçersiz veya süresi dolmuş doğrulama linki.' });
+    }
+
+    request.emailVerified = true;
+    request.verificationToken = undefined;
+    request.verificationTokenExpires = undefined;
+    await request.save();
+
+    res.json({ 
+      msg: 'Email başarıyla doğrulandı. Admin onayından sonra giriş yapabilirsiniz.' 
+    });
   } catch (err) {
     res.status(500).json({ msg: 'Sunucu hatası', error: err.message });
   }
@@ -61,6 +107,13 @@ exports.updateStudentRequestStatus = async (req, res) => {
       return res.status(400).json({ msg: 'Bu talep zaten işlenmiş.' });
     }
 
+    // Email doğrulanmış mı kontrol et
+    if (!request.emailVerified) {
+      return res.status(400).json({ 
+        msg: 'Öğrenci email adresini doğrulamamış. Önce email doğrulaması yapmalı.' 
+      });
+    }
+
     request.status = status;
     await request.save();
 
@@ -76,6 +129,7 @@ exports.updateStudentRequestStatus = async (req, res) => {
         email: request.email,
         password: request.password, // Zaten hashli
         role: 'student',
+        emailVerified: true // Zaten doğrulandı
       });
 
       await newUser.save();

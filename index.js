@@ -1,3 +1,4 @@
+// backend/index.js
 const express = require('express');
 const cors = require('cors');
 const dotenv = require('dotenv');
@@ -16,6 +17,10 @@ app.use(express.json());
 const authRoutes = require('./routes/authRoutes');
 const courseRoutes = require('./routes/courseRoutes');
 const lessonRoutes = require('./routes/lessonRoutes');
+const moduleRoutes = require('./routes/moduleRoutes'); // YENİ
+const quizRoutes = require('./routes/quizRoutes'); // YENİ
+const assignmentRoutes = require('./routes/assignmentRoutes'); // YENİ
+const progressRoutes = require('./routes/progressRoutes'); // YENİ
 const certificateRoutes = require('./routes/certificateRoutes');
 const adminRoutes = require('./routes/adminRoutes');
 const studentRequestRoutes = require('./routes/studentRequestRoutes');
@@ -25,6 +30,10 @@ const studentRoutes = require('./routes/studentRoutes');
 app.use('/api/auth', authRoutes);
 app.use('/api/courses', courseRoutes);
 app.use('/api/lessons', lessonRoutes);
+app.use('/api/modules', moduleRoutes); // YENİ
+app.use('/api/quizzes', quizRoutes); // YENİ
+app.use('/api/assignments', assignmentRoutes); // YENİ
+app.use('/api/progress', progressRoutes); // YENİ
 app.use('/api/certificates', certificateRoutes);
 app.use('/api/student-requests', studentRequestRoutes);
 app.use('/api/admin', adminRoutes);
