@@ -1,25 +1,44 @@
-// backend/routes/studentRequestRoutes.js
+
 const express = require('express');
 const router = express.Router();
+
 const {
   createStudentRequest,
   getAllStudentRequests,
-  updateStudentRequestStatus,
-  verifyStudentEmail // YENİ
+  updateStudentRequestStatus
 } = require('../controllers/studentRequestController');
 
 const authMiddleware = require('../middleware/authMiddleware');
 
-// Public: Öğrenci talebi gönder
+// Admin yetki kontrolü
+const adminMiddleware = (req, res, next) => {
+  if (!req.user || req.user.role !== 'admin') {
+    return res.status(403).json({
+      msg: 'Bu işlem için Admin yetkisi gereklidir.'
+    });
+  }
+
+  next();
+};
+
+// Public: Öğrenci talebi gönder.
+// Bu endpoint kullanıcı hesabı oluşturmaz.
 router.post('/', createStudentRequest);
 
-// Public: Email doğrulama (YENİ)
-router.get('/verify-email/:token', verifyStudentEmail);
+// Admin: Tüm öğrenci taleplerini getir.
+router.get(
+  '/',
+  authMiddleware,
+  adminMiddleware,
+  getAllStudentRequests
+);
 
-// Admin: Tüm talepleri getir
-router.get('/', authMiddleware, getAllStudentRequests);
-
-// Admin: Talep durumunu güncelle
-router.put('/:id/status', authMiddleware, updateStudentRequestStatus);
+// Admin: Talebi onayla veya reddet.
+router.put(
+  '/:id/status',
+  authMiddleware,
+  adminMiddleware,
+  updateStudentRequestStatus
+);
 
 module.exports = router;

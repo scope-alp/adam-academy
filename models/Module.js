@@ -1,4 +1,3 @@
-// backend/models/Module.js
 const mongoose = require('mongoose');
 
 const moduleSchema = new mongoose.Schema({
@@ -32,6 +31,11 @@ const moduleSchema = new mongoose.Schema({
     type: Date,
     default: Date.now
   }
+});
+
+// Populate için virtual populate ekleyelim (opsiyonel)
+moduleSchema.virtual('lessonCount').get(function() {
+  return this.lessons?.length || 0;
 });
 
 module.exports = mongoose.model('Module', moduleSchema);

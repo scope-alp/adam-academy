@@ -119,36 +119,59 @@ exports.deleteQuiz = async (req, res) => {
   }
 };
 
-// Quiz'e başla (öğrenci)
+// Quiz'e başla (öğrenci) - HATA DÜZELTİLDİ
 exports.startQuiz = async (req, res) => {
-  const { quizId } = req.params;
-
   try {
+    const { quizId } = req.params;
+    const studentId = req.user.id;
+
+    console.log('🎯 Starting quiz:', { quizId, studentId });
+
     const quiz = await Quiz.findById(quizId);
     if (!quiz) {
-      return res.status(404).json({ msg: 'Quiz bulunamadı' });
+      console.log('❌ Quiz not found:', quizId);
+      return res.status(404).json({ msg: 'Quiz not found' });
     }
 
+    console.log('✅ Quiz found:', quiz.title);
+
     // Önceki denemeleri kontrol et
-    const attempts = await QuizAttempt.find({ 
-      quiz: quizId, 
-      student: req.user.id 
+    const attempts = await QuizAttempt.find({
+      quiz: quizId,
+      student: studentId
     });
 
+    console.log(`📊 Previous attempts: ${attempts.length}`);
+
     if (attempts.length >= quiz.attempts) {
-      return res.status(400).json({ msg: 'Maksimum deneme sayısına ulaştınız' });
+      return res.status(400).json({ msg: 'Maximum attempts reached' });
     }
 
     const attempt = new QuizAttempt({
       quiz: quizId,
-      student: req.user.id,
+      student: studentId,
       startedAt: new Date()
     });
 
     await attempt.save();
-    res.json({ attemptId: attempt._id, quiz });
+    console.log('✅ Attempt created:', attempt._id);
+
+    // Quiz sorularını gönder (doğru cevapları gizle)
+    const quizForStudent = {
+      ...quiz.toObject(),
+      questions: quiz.questions.map(q => ({
+        _id: q._id,
+        question: q.question,
+        type: q.type,
+        options: q.type === 'multiple' ? q.options : ['True', 'False'],
+        points: q.points
+      }))
+    };
+
+    res.json({ attemptId: attempt._id, quiz: quizForStudent });
   } catch (err) {
-    res.status(500).json({ msg: 'Sunucu hatası', error: err.message });
+    console.error('❌ Start quiz error:', err);
+    res.status(500).json({ msg: 'Server error', error: err.message });
   }
 };
 
@@ -170,7 +193,7 @@ exports.completeQuiz = async (req, res) => {
       const question = attempt.quiz.questions.id(answer.questionId);
       const isCorrect = question.correctAnswer === answer.answer;
       const points = isCorrect ? question.points : 0;
-      
+
       totalPoints += question.points;
       earnedPoints += points;
 

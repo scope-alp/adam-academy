@@ -1,4 +1,3 @@
-// backend/routes/lessonRoutes.js
 const express = require('express');
 const protect = require('../middleware/authMiddleware');
 const {
@@ -14,18 +13,18 @@ const {
 
 const router = express.Router();
 
-// ========== ANA ROUTES (Yeni sistem) ==========
-router.post('/', protect, createModuleLesson);  // POST /api/lessons
-router.get('/module/:moduleId', protect, getModuleLessons);  // GET /api/lessons/module/:moduleId
-router.get('/:lessonId', protect, getLessonById);  // GET /api/lessons/:lessonId
+// ========== ÖNEMLİ: SIRALAMA ÇOK KRİTİK ==========
+// ÖZEL ROUTES (/:lessonId'den ÖNCE gelmeli)
+router.get('/my-lessons', protect, getLessonsForStudent);              // /api/lessons/my-lessons
+router.get('/my-teacher-lessons', protect, getLessonsForTeacher);      // /api/lessons/my-teacher-lessons
+router.get('/module/:moduleId', protect, getModuleLessons);            // /api/lessons/module/:moduleId
+
+// PARAMETRELİ ROUTES (EN SONA)
+router.get('/:lessonId', protect, getLessonById);                      // /api/lessons/:lessonId
+
+// Diğer routes
+router.post('/', protect, createModuleLesson);                         // /api/lessons
 router.put('/:lessonId', protect, updateLesson);
 router.delete('/:lessonId', protect, deleteLesson);
-
-// ========== LİSTELEME ROUTES ==========
-router.get('/my-lessons', protect, getLessonsForStudent);
-router.get('/my-teacher-lessons', protect, getLessonsForTeacher);
-
-// ========== ESKİ SİSTEM (Uyumluluk) - KALDIRILACAK ==========
-// router.post('/create', protect, createLesson); // YORUM SATIRI
 
 module.exports = router;

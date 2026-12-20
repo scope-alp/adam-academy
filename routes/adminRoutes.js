@@ -1,7 +1,8 @@
-// backend/routes/adminRoutes.js
+
 const express = require('express');
 const router = express.Router();
-const { 
+
+const {
   getAdminStats,
   getRecentActivity,
   getAllCourses,
@@ -10,16 +11,23 @@ const {
   getAllStudents,
   updateStudent,
   deleteStudent,
-  getAllTeachers
+  getAllTeachers,
+  createStudentAccount,
+  createTeacher
 } = require('../controllers/adminController');
+
 const authMiddleware = require('../middleware/authMiddleware');
 
-// Tüm route'lar için authMiddleware ve admin kontrolü
+// Bütün Admin endpoint'leri için kimlik ve rol kontrolü
 router.use(authMiddleware);
+
 router.use((req, res, next) => {
-  if (req.user.role !== 'admin') {
-    return res.status(403).json({ msg: 'Bu işlem için admin yetkisi gerekli' });
+  if (!req.user || req.user.role !== 'admin') {
+    return res.status(403).json({
+      msg: 'Bu işlem için Admin yetkisi gereklidir.'
+    });
   }
+
   next();
 });
 
@@ -39,7 +47,14 @@ router.get('/students', getAllStudents);
 router.put('/students/:studentId', updateStudent);
 router.delete('/students/:studentId', deleteStudent);
 
+// Onaylanmış başvurudan öğrenci hesabı oluşturma
+router.post(
+  '/students/from-request/:requestId',
+  createStudentAccount
+);
+
 // Öğretmen yönetimi
 router.get('/teachers', getAllTeachers);
+router.post('/teachers', createTeacher);
 
 module.exports = router;

@@ -1,4 +1,3 @@
-// backend/models/Submission.js
 const mongoose = require('mongoose');
 
 const submissionSchema = new mongoose.Schema({
@@ -18,8 +17,9 @@ const submissionSchema = new mongoose.Schema({
   },
   files: [{
     fileName: String,
-    fileUrl: String,
+    fileUrl: String,      // Cloudinary URL
     fileSize: Number,
+    publicId: String,      // Cloudinary public ID (silme için)
     uploadedAt: { type: Date, default: Date.now }
   }],
   notes: String,

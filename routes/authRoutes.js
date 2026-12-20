@@ -1,25 +1,27 @@
+
 const express = require('express');
 const router = express.Router();
-const { 
-  register, 
-  login, 
+
+const {
+  login,
   getMe,
-  verifyEmail,
-  resendVerification,
+  setPassword,
   forgotPassword,
   resetPassword,
   getProfile,
   updateProfile
 } = require('../controllers/authController');
+
 const authMiddleware = require('../middleware/authMiddleware');
 
-router.post('/register', register);
+// Giriş
 router.post('/login', login);
+
+// Mevcut oturum
 router.get('/me', authMiddleware, getMe);
 
-// Email doğrulama
-router.get('/verify-email/:token', verifyEmail);
-router.post('/resend-verification', resendVerification);
+// İlk parola belirleme
+router.post('/set-password/:token', setPassword);
 
 // Şifre sıfırlama
 router.post('/forgot-password', forgotPassword);

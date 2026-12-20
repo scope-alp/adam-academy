@@ -7,17 +7,17 @@ const Course = require('../models/Course');
 
 // Ders oluştur (modül tabanlı + zoom linki + tarih + süre)
 exports.createModuleLesson = async (req, res) => {
-  const { 
-    moduleId, 
-    title, 
-    description, 
+  const {
+    moduleId,
+    title,
+    description,
     content,
     zoomLink,
     scheduledAt,
     durationMinutes,
     duration,
-    order, 
-    isFree 
+    order,
+    isFree
   } = req.body;
 
   try {
@@ -59,19 +59,28 @@ exports.createModuleLesson = async (req, res) => {
   }
 };
 
-// Modülün derslerini getir
+// getModuleLessons fonksiyonunu güncelleyelim (hata ayıklama eklendi)
 exports.getModuleLessons = async (req, res) => {
   const { moduleId } = req.params;
 
   try {
+    console.log('📚 Fetching lessons for module:', moduleId);
+
+    // Geçerli ObjectId mi kontrol et
+    if (!moduleId.match(/^[0-9a-fA-F]{24}$/)) {
+      return res.status(400).json({ msg: 'Invalid module ID format' });
+    }
+
     const lessons = await Lesson.find({ module: moduleId })
-      .populate('quiz')
-      .populate('assignment')
+      .populate('quiz', 'title passingScore')
+      .populate('assignment', 'title dueDate totalPoints')
       .sort({ order: 1 });
 
+    console.log(`✅ Found ${lessons.length} lessons for module`);
     res.json(lessons);
   } catch (err) {
-    res.status(500).json({ msg: 'Sunucu hatası', error: err.message });
+    console.error('❌ Error fetching module lessons:', err);
+    res.status(500).json({ msg: 'Server error', error: err.message });
   }
 };
 
@@ -177,22 +186,68 @@ exports.getLessonsForStudent = async (req, res) => {
   }
 };
 
-// Öğretmen için dersleri getir
+// Öğretmen için dersleri getir (HATA DÜZELTİLDİ - GÜVENLİ VERSİYON)
 exports.getLessonsForTeacher = async (req, res) => {
   try {
+    console.log('📚 Fetching lessons for teacher:', req.user.id);
+
     const teacherId = req.user.id;
     const myCourses = await Course.find({ teacher: teacherId }).select('_id');
     const courseIds = myCourses.map(c => c._id);
 
-    const lessons = await Lesson.find({ course: { $in: courseIds } })
-      .populate('course', 'title')
-      .populate('module', 'title')
-      .populate('quiz')
-      .populate('assignment')
-      .sort({ scheduledAt: -1 }); // En yeniler önce
+    console.log('📚 Course IDs:', courseIds);
 
-    res.json(lessons);
+    if (courseIds.length === 0) {
+      console.log('📚 No courses found for teacher');
+      return res.json([]); // Boş array döndür
+    }
+
+    // Dersleri bul - populate'leri tek tek güvenli yap
+    const lessons = await Lesson.find({ course: { $in: courseIds } })
+      .populate('course', 'title') // Sadece title al
+      .populate('module', 'title') // Sadece title al
+      .sort({ scheduledAt: -1 });
+
+    // Quiz ve assignment'ları elle ekle (populate hatası varsa diye)
+    const lessonsWithDetails = await Promise.all(lessons.map(async (lesson) => {
+      const lessonObj = lesson.toObject();
+
+      // Quiz varsa getir
+      if (lesson.quiz) {
+        try {
+          const Quiz = require('../models/Quiz');
+          const quiz = await Quiz.findById(lesson.quiz).select('title passingScore');
+          lessonObj.quiz = quiz;
+        } catch (err) {
+          console.log('⚠️ Quiz fetch error:', err.message);
+          lessonObj.quiz = null;
+        }
+      }
+
+      // Assignment varsa getir
+      if (lesson.assignment) {
+        try {
+          const Assignment = require('../models/Assignment');
+          const assignment = await Assignment.findById(lesson.assignment).select('title dueDate totalPoints');
+          lessonObj.assignment = assignment;
+        } catch (err) {
+          console.log('⚠️ Assignment fetch error:', err.message);
+          lessonObj.assignment = null;
+        }
+      }
+
+      return lessonObj;
+    }));
+
+    console.log(`✅ Found ${lessonsWithDetails.length} lessons`);
+    res.json(lessonsWithDetails);
   } catch (err) {
-    res.status(500).json({ msg: 'Sunucu hatası', error: err.message });
+    console.error('❌ Get lessons for teacher error DETAIL:', err);
+    console.error('❌ Error stack:', err.stack);
+    res.status(500).json({
+      msg: 'Server error',
+      error: err.message,
+      stack: process.env.NODE_ENV === 'development' ? err.stack : undefined
+    });
   }
 };

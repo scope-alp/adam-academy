@@ -1,10 +1,10 @@
-// backend/routes/moduleRoutes.js
 const express = require('express');
 const router = express.Router();
 const protect = require('../middleware/authMiddleware');
 const {
   createModule,
   getCourseModules,
+  getModuleById,    // YENİ
   updateModule,
   deleteModule
 } = require('../controllers/moduleController');
@@ -12,16 +12,16 @@ const {
 // Tüm route'lar için authentication gerekli
 router.use(protect);
 
-// Modül oluştur
+// ========== ÖNEMLİ: SIRALAMA ÇOK KRİTİK ==========
+// ÖZEL ROUTES (/:moduleId'den ÖNCE gelmeli)
+router.get('/course/:courseId', getCourseModules);  // /api/modules/course/:courseId
+
+// PARAMETRELİ ROUTES (EN SONA)
+router.get('/:moduleId', getModuleById);            // /api/modules/:moduleId  (YENİ)
+
+// Diğer routes
 router.post('/', createModule);
-
-// Kursun modüllerini getir
-router.get('/course/:courseId', getCourseModules);
-
-// Modül güncelle
 router.put('/:moduleId', updateModule);
-
-// Modül sil
 router.delete('/:moduleId', deleteModule);
 
 module.exports = router;
